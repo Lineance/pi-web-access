@@ -64,6 +64,9 @@ export async function runChain<T>(
         kind: "timeout",
         message: "chain budget exhausted",
       });
+      // Same kind as a real attempt timeout: a provider starved by the chain
+      // budget is recorded like one that timed out, so health stays consistent.
+      options.health?.recordFailure(options.capability, attempt.provider, "timeout");
       break;
     }
 

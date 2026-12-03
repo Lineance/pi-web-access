@@ -190,21 +190,35 @@ export class ExaMcpFreeProvider implements SearchProvider {
  */
 export function parseSseResponse(raw: string): JsonRpcResponse {
   const events = raw.split(/\r?\n\r?\n/);
-  for (let index = events.length - 1; index >= 0; index -= 1) {
-    const event = events[index];
-    if (event === undefined) continue;
+  // A JSON-RPC response carries an id plus result/error; a notification does
+  // not. Walk backwards preferring a real response so a progress notification
+  // arriving after it cannot masquerade as one. Nothing response-shaped at all:
+  // keep the old leniency and take the newest parseable object.
+  const parseEvent = (event: string | undefined): object | undefined => {
+    if (event === undefined) return undefined;
     const data = event
       .split(/\r?\n/)
       .filter((line) => line.startsWith("data:"))
       .map((line) => line.slice(5).replace(/^ /, ""));
-    if (data.length === 0) continue;
-
+    if (data.length === 0) return undefined;
     try {
       const parsed: unknown = JSON.parse(data.join("\n"));
-      if (parsed !== null && typeof parsed === "object") return parsed as JsonRpcResponse;
+      return parsed !== null && typeof parsed === "object" ? (parsed as object) : undefined;
     } catch {
       // Not a JSON event (a comment or a partial chunk); keep looking.
+      return undefined;
     }
+  };
+  const isResponse = (value: object): boolean =>
+    "id" in value && ("result" in value || "error" in value);
+
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const parsed = parseEvent(events[index]);
+    if (parsed !== undefined && isResponse(parsed)) return parsed as JsonRpcResponse;
+  }
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const parsed = parseEvent(events[index]);
+    if (parsed !== undefined) return parsed as JsonRpcResponse;
   }
   throw new WebSearchError("parse", "exa-free", "Exa MCP response body is not valid JSON");
 }

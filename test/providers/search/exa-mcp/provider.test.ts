@@ -304,3 +304,33 @@ describe("ExaMcpFreeProvider", () => {
     await expect(new ExaMcpFreeProvider(transport).search("q", 2)).resolves.toHaveLength(2);
   });
 });
+
+describe("parseSseResponse", () => {
+  it("prefers the JSON-RPC response over a notification that arrives after it", () => {
+    const response = jsonRpc({ jsonrpc: "2.0", id: 1, result: { content: [] } });
+    const notification = jsonRpc({
+      jsonrpc: "2.0",
+      method: "notifications/progress",
+      params: { progress: 1 },
+    });
+
+    const parsed = parseSseResponse(`data: ${response}\n\ndata: ${notification}`);
+
+    expect(parsed).toMatchObject({ id: 1 });
+  });
+
+  it("finds the response when it arrives after a notification", () => {
+    const notification = jsonRpc({ jsonrpc: "2.0", method: "notifications/message" });
+    const response = jsonRpc({ jsonrpc: "2.0", id: 7, result: { content: [] } });
+
+    const parsed = parseSseResponse(`data: ${notification}\n\ndata: ${response}`);
+
+    expect(parsed).toMatchObject({ id: 7 });
+  });
+
+  it("keeps the lenient fallback when nothing is response-shaped", () => {
+    const parsed = parseSseResponse('data: {"jsonrpc":"2.0","method":"x/notify"}');
+
+    expect(parsed).toMatchObject({ method: "x/notify" });
+  });
+});

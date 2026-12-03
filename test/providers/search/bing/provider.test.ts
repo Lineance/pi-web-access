@@ -209,4 +209,18 @@ describe("BingProvider", () => {
     );
     expect(requests).toHaveLength(0);
   });
+
+  it("wakes from the retry backoff when the signal aborts mid-sleep", async () => {
+    const { transport } = harness([{ status: 500, body: "boom" }]);
+    const controller = new AbortController();
+
+    const search = new BingProvider(transport).search("q", 5, controller.signal);
+    const timer = setTimeout(() => controller.abort(new Error("cancelled")), 30);
+    const started = Date.now();
+
+    await expect(search).rejects.toThrow(/cancelled/);
+    clearTimeout(timer);
+    // The first backoff sleeps 400ms; an abort at 30ms must not wait it out.
+    expect(Date.now() - started).toBeLessThan(350);
+  });
 });

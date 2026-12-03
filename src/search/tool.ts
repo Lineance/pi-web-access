@@ -2,7 +2,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
 import { readConfigValue, resolveMaxResults } from "../config/paths.js";
-import type { WebConfig } from "../config/schema.js";
+import { MAX_RESULTS_CEILING, type WebConfig } from "../config/schema.js";
 import type { ChainHealth } from "../orchestrator/health.js";
 import type { ProviderCatalog } from "../providers/catalog.js";
 import type { SearchResult } from "../providers/types.js";
@@ -20,9 +20,13 @@ export interface SearchToolDeps {
 }
 
 export function registerWebSearchTool(pi: ExtensionAPI, deps: SearchToolDeps): void {
-  // The schema is fixed when the tool is registered, so `maxResults` is baked in
-  // here; everything else is re-read per call.
-  const maxResults = resolveMaxResults(deps.config);
+  // The schema is fixed when the tool is registered, so it describes the
+  // absolute envelope: the default from the registration-time config, the
+  // ceiling from MAX_RESULTS_CEILING. Execution always clamps against the
+  // freshly-read config, so a lowered maxResults still wins and a raised one
+  // takes effect without a restart — a baked ceiling would refuse values the
+  // new config allows until pi restarts.
+  const defaultMaxResults = resolveMaxResults(deps.config);
 
   pi.registerTool({
     name: "web_search",
@@ -32,9 +36,9 @@ export function registerWebSearchTool(pi: ExtensionAPI, deps: SearchToolDeps): v
       query: Type.String(),
       max_results: Type.Optional(
         Type.Number({
-          default: maxResults,
+          default: defaultMaxResults,
           minimum: 1,
-          maximum: maxResults,
+          maximum: MAX_RESULTS_CEILING,
         }),
       ),
     }),

@@ -94,17 +94,25 @@ export function extractDocument(html: string, baseUrl?: string): string {
 }
 
 /**
- * The narrowest container that actually holds the content.
+ * The container that actually holds the content.
  *
- * `<main>`, `<article>` and `[role="main"]` are tried in document order; each
- * candidate must clear `MIN_MAIN_TEXT_CHARS`, and `<body>` is the floor. A page
- * with no container, or only containers below the floor, converts in full.
+ * `<main>`, `<article>` and `[role="main"]` are candidates; each must clear
+ * `MIN_MAIN_TEXT_CHARS`, and the largest by text length wins (first on a tie),
+ * so a teaser-length `<article>` ahead of the real content cannot hijack the
+ * body just by coming first. `<body>` is the floor: a page with no container,
+ * or only containers below the floor, converts in full.
  */
 function contentRoot(document: DominoDocument): DominoElement {
+  let best: DominoElement | undefined;
+  let bestLength = 0;
   for (const element of Array.from(document.querySelectorAll("main, article, [role='main']"))) {
-    if (element.textContent.trim().length >= MIN_MAIN_TEXT_CHARS) return element;
+    const length = element.textContent.trim().length;
+    if (length >= MIN_MAIN_TEXT_CHARS && length > bestLength) {
+      best = element;
+      bestLength = length;
+    }
   }
-  return document.body;
+  return best ?? document.body;
 }
 
 /**

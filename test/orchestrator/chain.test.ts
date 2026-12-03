@@ -241,6 +241,20 @@ describe("runChain", () => {
       expect(failures[1]).toMatchObject({ provider: "never", kind: "timeout" });
       expect(failures[1]?.message).toBe("chain budget exhausted");
     });
+
+    it("records a timeout for providers starved by the chain budget", async () => {
+      const { events, health } = recordingHealth();
+
+      await runChain(
+        [
+          attempt("slow", () => new Promise<string>(() => undefined)),
+          attempt("never", resolves("ok")),
+        ],
+        baseOptions<string>({ totalMs: 0, perAttemptMs: 50, health }),
+      ).catch(() => undefined);
+
+      expect(events).toContain("fail:search:never:timeout");
+    });
   });
 
   describe("health recording", () => {

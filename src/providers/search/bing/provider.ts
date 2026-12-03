@@ -44,7 +44,7 @@ export class BingProvider implements SearchProvider {
     let lastError: unknown;
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
       if (isAborted(signal)) throw signal?.reason ?? new Error("Search aborted");
-      if (attempt > 0) await sleep(BACKOFF_MS * 2 ** (attempt - 1));
+      if (attempt > 0) await backoff(BACKOFF_MS * 2 ** (attempt - 1), signal);
 
       try {
         return await this.request(url, maxResults, signal);
@@ -182,6 +182,21 @@ function isAborted(signal: AbortSignal | undefined): boolean {
   return signal?.aborted === true;
 }
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+/**
+ * Sleep that wakes early when the search is cancelled, so a user abort does not
+ * wait out the remaining backoff before the next loop-head check notices.
+ */
+async function backoff(ms: number, signal?: AbortSignal): Promise<void> {
+  if (isAborted(signal)) throw signal?.reason ?? new Error("Search aborted");
+  await new Promise<void>((resolve, reject) => {
+    const onAbort = (): void => {
+      clearTimeout(timer);
+      reject(signal?.reason ?? new Error("Search aborted"));
+    };
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 }

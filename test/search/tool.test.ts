@@ -62,14 +62,16 @@ describe("web_search registration", () => {
     expect(definition.description).not.toMatch(/https?:\/\//);
   });
 
-  it("derives the schema default and ceiling from maxResults", () => {
+  it("derives the schema default from maxResults but keeps the absolute ceiling", () => {
     vi.stubEnv("EXA_API_KEY", "k");
     const { definition } = setup({ maxResults: 3, searchProviders: ["exa"] }, async () =>
       jsonResponse({ results: [] }),
     );
 
     expect(numberConstraint(definition.parameters, "max_results", "default")).toBe(3);
-    expect(numberConstraint(definition.parameters, "max_results", "maximum")).toBe(3);
+    // A baked ceiling would refuse values a raised config allows until restart;
+    // the schema shows the absolute envelope, the runtime clamp stays per-config.
+    expect(numberConstraint(definition.parameters, "max_results", "maximum")).toBe(20);
     expect(numberConstraint(definition.parameters, "max_results", "minimum")).toBe(1);
   });
 
@@ -82,7 +84,7 @@ describe("web_search registration", () => {
     expect(numberConstraint(definition.parameters, "max_results", "maximum")).toBe(20);
   });
 
-  it("requires only the query and rejects a value above the ceiling", () => {
+  it("requires only the query and rejects a value above the absolute ceiling", () => {
     vi.stubEnv("EXA_API_KEY", "k");
     const { definition } = setup({ searchProviders: ["exa"] }, async () =>
       jsonResponse({ results: [] }),
@@ -90,9 +92,11 @@ describe("web_search registration", () => {
 
     expect(acceptsParams(definition.parameters, { query: "q" })).toBe(true);
     expect(acceptsParams(definition.parameters, {})).toBe(false);
-    // The default ceiling is 10, so 11 is refused by the schema the model sees.
-    expect(acceptsParams(definition.parameters, { query: "q", max_results: 11 })).toBe(false);
-    expect(acceptsParams(definition.parameters, { query: "q", max_results: 10 })).toBe(true);
+    // A raised config must take effect without a restart, so the schema admits
+    // everything up to the absolute ceiling; the runtime clamp still applies.
+    expect(acceptsParams(definition.parameters, { query: "q", max_results: 11 })).toBe(true);
+    expect(acceptsParams(definition.parameters, { query: "q", max_results: 20 })).toBe(true);
+    expect(acceptsParams(definition.parameters, { query: "q", max_results: 21 })).toBe(false);
   });
 });
 

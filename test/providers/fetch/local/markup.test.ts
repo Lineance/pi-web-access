@@ -43,6 +43,14 @@ describe("extractDocument", () => {
     expect(text).not.toContain("outside the main element");
   });
 
+  it("prefers the largest qualifying container over an earlier teaser", () => {
+    const html = `<html><body><article><p>${"promo ".repeat(40)}</p></article><main><p>${"word ".repeat(80)}</p></main></body></html>`;
+
+    const text = extractDocument(html);
+    expect(text).toContain("word word word");
+    expect(text).not.toContain("promo");
+  });
+
   it("falls back to the body when the container is too short", () => {
     const html = "<html><body><main>teaser</main><p>the rest of the page</p></body></html>";
 
