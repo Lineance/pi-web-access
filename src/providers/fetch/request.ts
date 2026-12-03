@@ -17,6 +17,15 @@ export interface RedirectableRequest {
   readonly method: "GET" | "POST";
   readonly headers: Readonly<Record<string, string>>;
   readonly body?: string;
+  /**
+   * Header names that must never leave the origin they were sent to. A redirect
+   * that crosses an origin drops these (plus `authorization` and `cookie`, which
+   * are sensitive whether marked or not) from every later hop of the chain — the
+   * browser rule, extended so a custom auth header like `x-api-key` is covered
+   * too. Once stripped they stay stripped, even if a later hop returns to the
+   * original origin.
+   */
+  readonly sensitiveHeaders?: readonly string[];
 }
 
 /**
@@ -26,7 +35,9 @@ export interface RedirectableRequest {
  * let a public host hand the socket to a private address with no opportunity to
  * intervene, so redirects are followed one hop at a time here. The optional
  * `request` carries a provider's own method, headers and POST body; a redirect
- * downgrade (301/302/303) drops both, matching what fetch would do.
+ * downgrade (301/302/303) drops both, matching what fetch would do. A redirect
+ * that crosses an origin also strips credential headers, so a vendor's 30x can
+ * never leak an API key to another host.
  */
 export async function requestWithRedirectChecks(
   provider: string,
@@ -37,6 +48,7 @@ export async function requestWithRedirectChecks(
   errorHint?: string,
 ): Promise<TrackedResponse> {
   let current = parseAndAssertFetchUrl(url).toString();
+  let currentOrigin = new URL(current).origin;
 
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     const response = await transport(current, {
@@ -80,6 +92,11 @@ export async function requestWithRedirectChecks(
       );
     }
     current = parseAndAssertFetchUrl(new URL(location, current).toString()).toString();
+    // Credentials never follow a cross-origin redirect; see sensitiveHeaders.
+    if (new URL(current).origin !== currentOrigin) {
+      request = request === undefined ? undefined : withStrippedCredentials(request);
+      currentOrigin = new URL(current).origin;
+    }
     // 301/302/303 downgrade a POST to GET and drop the body, matching fetch.
     if (response.status !== 307 && response.status !== 308) {
       request = request === undefined ? undefined : { ...request, method: "GET", body: undefined };
@@ -96,6 +113,23 @@ export async function requestWithRedirectChecks(
 /** Drain and drop a body so the socket is released without reading it. */
 export async function discardResponse(response: Response): Promise<void> {
   await response.body?.cancel().catch(() => undefined);
+}
+
+const ALWAYS_SENSITIVE: ReadonlySet<string> = new Set(["authorization", "cookie"]);
+
+function withStrippedCredentials(request: RedirectableRequest): RedirectableRequest {
+  const sensitive = new Set(ALWAYS_SENSITIVE);
+  for (const name of request.sensitiveHeaders ?? []) sensitive.add(name.toLowerCase());
+  const headers: Record<string, string> = {};
+  let stripped = false;
+  for (const [name, value] of Object.entries(request.headers)) {
+    if (sensitive.has(name.toLowerCase())) {
+      stripped = true;
+      continue;
+    }
+    headers[name] = value;
+  }
+  return stripped ? { ...request, headers } : request;
 }
 
 function isRedirect(status: number): boolean {

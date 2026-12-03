@@ -42,6 +42,9 @@ export class CustomFetchProvider implements FetchProvider {
         method: init.method,
         headers: init.headers,
         ...(init.body === undefined ? {} : { body: init.body }),
+        ...(this.spec.authHeaderName === undefined
+          ? {}
+          : { sensitiveHeaders: [this.spec.authHeaderName] }),
       },
       this.spec.errorHint,
     );

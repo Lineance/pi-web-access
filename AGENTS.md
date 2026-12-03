@@ -75,24 +75,25 @@ budget: `search/normalize.ts` for result fields, `fetch/truncate.ts` for one pag
 
 Each item is load-bearing. Port them all, and add a test for each.
 
-| #   | Item                                                                                                                                                 |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | SSRF CIDR tables, including the deliberate `198.18.0.0/15` exemption (Clash/mihomo fake-ip DNS answers inside that range and routes it legitimately) |
-| 2   | NAT-64 embedded IPv4 (`64:ff9b::10.0.0.1`) and IPv4-mapped IPv6 (`::ffff:127.0.0.1`) detection                                                       |
-| 3   | DNS-level check through a custom `lookup` on the agent, not just URL literal inspection                                                              |
-| 4   | `redirect: "manual"` with a per-hop re-check, max 5 hops                                                                                             |
-| 5   | Proxy transport deliberately skips the DNS pre-check (documented; do not "fix" it into a duplicate check)                                            |
-| 6   | Content-type classification before any body consumption                                                                                              |
-| 7   | Charset taken from the response content type — GBK pages must not be forced to UTF-8                                                                 |
-| 8   | Body size caps before decoding: fetch 10 MiB, search 2 MiB                                                                                           |
-| 9   | UTF-8-safe truncation — never split a multi-byte character                                                                                           |
-| 10  | Bing: `200` + large body + zero parsed results means a verification page; throw so the chain advances                                                |
-| 11  | Exa MCP: `Title:`/`URL:` are read only before `Highlights:` and only in blocks that have one (injection guard)                                       |
-| 12  | N/A — this extension never writes config; the row is kept to preserve the numbering                                                                  |
-| 13  | Search results carry a 64 KiB total budget plus per-field caps (title 512 B, url 4 KiB, snippet 2 KiB)                                               |
-| 14  | User cancellation aborts the whole chain; it is not a provider failure                                                                               |
-| 15  | The proxy dispatcher is package-scoped; never touch undici's global dispatcher                                                                       |
+| #   | Item                                                                                                                                                                                  |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | SSRF CIDR tables, including the deliberate `198.18.0.0/15` exemption (Clash/mihomo fake-ip DNS answers inside that range and routes it legitimately)                                  |
+| 2   | NAT-64 embedded IPv4 (`64:ff9b::10.0.0.1`) and IPv4-mapped IPv6 (`::ffff:127.0.0.1`) detection                                                                                        |
+| 3   | DNS-level check through a custom `lookup` on the agent, not just URL literal inspection                                                                                               |
+| 4   | `redirect: "manual"` with a per-hop re-check, max 5 hops                                                                                                                              |
+| 5   | Proxy transport deliberately skips the DNS pre-check (documented; do not "fix" it into a duplicate check)                                                                             |
+| 6   | Content-type classification before any body consumption                                                                                                                               |
+| 7   | Charset taken from the response content type — GBK pages must not be forced to UTF-8                                                                                                  |
+| 8   | Body size caps before decoding: fetch 10 MiB, search 2 MiB                                                                                                                            |
+| 9   | UTF-8-safe truncation — never split a multi-byte character                                                                                                                            |
+| 10  | Bing: `200` + large body + zero parsed results means a verification page; throw so the chain advances                                                                                 |
+| 11  | Exa MCP: `Title:`/`URL:` are read only before `Highlights:` and only in blocks that have one (injection guard)                                                                        |
+| 12  | N/A — this extension never writes config; the row is kept to preserve the numbering                                                                                                   |
+| 13  | Search results carry a 64 KiB total budget plus per-field caps (title 512 B, url 4 KiB, snippet 2 KiB)                                                                                |
+| 14  | User cancellation aborts the whole chain; it is not a provider failure                                                                                                                |
+| 15  | The proxy dispatcher is package-scoped; never touch undici's global dispatcher                                                                                                        |
 | 16  | JS-shell detection is gated on content poverty — a page with real text is never a shell, whatever framework markers it carries; raw markup is sniffed only when the mime type is HTML |
+| 17  | A redirect that crosses an origin strips credential headers from every later hop — `authorization` and `cookie` always, plus the provider's own auth header via `sensitiveHeaders`    |
 
 ## Behaviour contract
 
