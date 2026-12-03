@@ -3,7 +3,7 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { readCustomProviders } from "./config/custom.js";
 import { readConfig } from "./config/paths.js";
 import { resolveProxy } from "./config/resolve.js";
-import { NOOP_HEALTH } from "./orchestrator/health.js";
+import { createChainHealth } from "./orchestrator/health.js";
 import { buildCatalog } from "./providers/catalog.js";
 import { registerStatusCommand } from "./status/command.js";
 import { registerWebFetchTool } from "./fetch/tool.js";
@@ -45,7 +45,7 @@ export default async function registerWebTools(pi: ExtensionAPI): Promise<void> 
   // hosts, so only that transport refuses non-public DNS answers.
   const searchTransport = await createTransport(proxyOptions);
   const fetchTransport = await createTransport({ ...proxyOptions, guardDns: true });
-  const health = NOOP_HEALTH;
+  const health = createChainHealth();
 
   registerWebSearchTool(pi, { config, transport: searchTransport, catalog, health });
   registerWebFetchTool(pi, { config, transport: fetchTransport, catalog, health });
