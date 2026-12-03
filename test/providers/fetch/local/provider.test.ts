@@ -254,4 +254,25 @@ describe("LocalFetchProvider", () => {
       expect((init?.headers as Record<string, string>)["User-Agent"]).toContain("Mozilla/5.0");
     });
   });
+
+  it("flags a JavaScript shell on the rendered content", async () => {
+    const shell =
+      '<html><head><title>App</title></head><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">{"props":{}}</script></body></html>';
+    const { fetch } = provider([{ headers: { "content-type": "text/html" }, body: shell }]);
+
+    const content = await fetch.fetch({ url: "https://example.com/" });
+
+    expect(content.kind).toBe("text");
+    expect(content.kind === "text" && content.shell?.needsJs).toBe(true);
+    expect(content.kind === "text" && content.shell?.reason).toContain("framework");
+  });
+
+  it("does not flag a readable page", async () => {
+    const page = `<html><body><p>${"word ".repeat(60)}</p></body></html>`;
+    const { fetch } = provider([{ headers: { "content-type": "text/html" }, body: page }]);
+
+    const content = await fetch.fetch({ url: "https://example.com/" });
+
+    expect(content.kind === "text" && content.shell).toBeUndefined();
+  });
 });

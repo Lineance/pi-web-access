@@ -55,7 +55,7 @@ fetch/                  web_fetch entry, chain construction, context clipping
 status/                 /web-access-status: snapshot, formatting, command
 providers/              who does the work, split by capability
   search/               types, registry, factory, definitions, json/ bing/ exa-mcp/ custom/
-  fetch/                types, registry, factory, read, request, specs, local/ pandoc/ raw/ custom/
+  fetch/                types, registry, factory, read, request, specs, dynamic, local/ pandoc/ raw/ custom/
   catalog.ts            lookup over both sides, built-in plus config-declared
 ```
 
@@ -92,6 +92,7 @@ Each item is load-bearing. Port them all, and add a test for each.
 | 13  | Search results carry a 64 KiB total budget plus per-field caps (title 512 B, url 4 KiB, snippet 2 KiB)                                               |
 | 14  | User cancellation aborts the whole chain; it is not a provider failure                                                                               |
 | 15  | The proxy dispatcher is package-scoped; never touch undici's global dispatcher                                                                       |
+| 16  | JS-shell detection is gated on content poverty — a page with real text is never a shell, whatever framework markers it carries; raw markup is sniffed only when the mime type is HTML |
 
 ## Behaviour contract
 

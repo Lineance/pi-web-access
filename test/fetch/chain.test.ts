@@ -138,4 +138,78 @@ describe("fetchWithChain", () => {
 
     expect(outcome.attempted).toEqual(["local"]);
   });
+
+  it("advances past a JavaScript shell to the next provider", async () => {
+    const shell =
+      '<html><head><title>App</title></head><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">{"props":{}}</script></body></html>';
+    const page = `<html><body><p>${"x".repeat(400)}</p></body></html>`;
+    const replies = [shell, page];
+    let call = 0;
+    const transport: Transport = async () => {
+      const body = replies[Math.min(call, replies.length - 1)];
+      call += 1;
+      return new Response(body, { status: 200, headers: { "content-type": "text/html" } });
+    };
+
+    const outcome = await fetchWithChain(
+      "https://example.com/",
+      { fetchProviders: ["local", "raw"] },
+      {
+        transport,
+      },
+    );
+
+    expect(outcome.backend).toBe("raw");
+    expect(outcome.unusable.map((entry) => entry.provider)).toEqual(["local"]);
+    expect(outcome.usedLastAttemptUnusable).toBe(false);
+  });
+
+  it("does not cool a provider whose attempt was a shell", async () => {
+    const failures: string[] = [];
+    const successes: string[] = [];
+    const health: ChainHealth = {
+      isCooled: () => false,
+      recordFailure: (_capability, provider) => failures.push(provider),
+      recordSuccess: (_capability, provider) => successes.push(provider),
+    };
+    const shell =
+      '<html><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">{}</script></body></html>';
+    const page = `<html><body><p>${"x".repeat(400)}</p></body></html>`;
+    const replies = [shell, page];
+    let call = 0;
+    const transport: Transport = async () => {
+      const body = replies[Math.min(call, replies.length - 1)];
+      call += 1;
+      return new Response(body, { status: 200, headers: { "content-type": "text/html" } });
+    };
+
+    await fetchWithChain(
+      "https://example.com/",
+      { fetchProviders: ["local", "raw"] },
+      {
+        transport,
+        health,
+      },
+    );
+
+    expect(failures).toEqual([]);
+    expect(successes).toEqual(["raw"]);
+  });
+
+  it("returns a shell from the last attempt instead of throwing", async () => {
+    const shell =
+      '<html><head><title>App</title></head><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">{}</script></body></html>';
+
+    const outcome = await fetchWithChain(
+      "https://example.com/",
+      {},
+      {
+        transport: htmlTransport(shell),
+      },
+    );
+
+    expect(outcome.usedLastAttemptUnusable).toBe(true);
+    expect(outcome.value.kind).toBe("text");
+    expect(outcome.value.kind === "text" && outcome.value.shell?.needsJs).toBe(true);
+  });
 });

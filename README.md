@@ -68,6 +68,13 @@ it — and differ only in what HTML becomes:
 A chain that prefers fidelity and keeps raw markup reachable looks like
 `"fetchProviders": ["pandoc", "local", "raw"]`.
 
+Pages that are JavaScript shells — a framework mount point with no words in the
+body — are detected by the providers that read the URL themselves and treated
+like any other unusable result: the chain advances, usually to a remote reader
+that renders JavaScript. Detection requires content poverty, so a prerendered
+framework page with real text is never routed away, and a shell reached on the
+last attempt is still returned. The matched signal (`details.shell`) names why.
+
 The remote readers come prewired — endpoint, auth header or query-parameter key,
 and the response path that carries the markdown — so adding one to the chain is
 a one-word edit. Firecrawl and Jina serve a keyless tier: they work with no

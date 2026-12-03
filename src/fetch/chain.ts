@@ -91,7 +91,7 @@ export async function fetchWithChain(
     minPerAttemptMs: FETCH_MIN_ATTEMPT_MS,
     isUnusable: (content) =>
       content.kind === "text"
-        ? content.text.trim().length < MIN_USEFUL_TEXT_CHARS
+        ? content.text.trim().length < MIN_USEFUL_TEXT_CHARS || content.shell?.needsJs === true
         : content.byteLength === 0,
     ...(options.health ? { health: options.health } : {}),
     ...(options.signal ? { signal: options.signal } : {}),

@@ -158,4 +158,38 @@ describe("web_fetch guards", () => {
 
     expect(JSON.stringify(updates[0])).toContain("Fetching");
   });
+
+  it("reports a JavaScript shell in details, not in content text", async () => {
+    const shell =
+      '<html><head><title>App</title></head><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">{"props":{}}</script></body></html>';
+    const { definition } = setup(responding(shell, "text/html"), { fetchProviders: ["local"] });
+
+    const output = await definition.execute(
+      "id",
+      { url: "https://example.com/spa" },
+      undefined,
+      undefined,
+    );
+
+    expect(output.details["shell"]).toContain("framework");
+    expect(textOf(output)).not.toContain("framework");
+  });
+
+  it("omits the shell marker for readable pages", async () => {
+    const { definition } = setup(
+      responding(
+        `<html><head><title>Doc</title></head><body><p>${longParagraph}</p></body></html>`,
+        "text/html",
+      ),
+    );
+
+    const output = await definition.execute(
+      "id",
+      { url: "https://example.com/page" },
+      undefined,
+      undefined,
+    );
+
+    expect(output.details["shell"]).toBeUndefined();
+  });
 });

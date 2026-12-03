@@ -12,6 +12,8 @@ export interface SearchResult {
   snippet: string;
 }
 
+import type { ShellSignal } from "./fetch/dynamic.js";
+
 /** Textual body returned by a fetch provider. */
 export interface TextFetchedContent {
   readonly kind: "text";
@@ -19,6 +21,14 @@ export interface TextFetchedContent {
   readonly title?: string;
   readonly contentType?: string;
   readonly contentLength?: number;
+  /**
+   * Set only by the providers that read the URL themselves (local, pandoc, raw):
+   * the body is a JavaScript shell whose words no local renderer can produce.
+   * Cloud readers never set it — they render JavaScript before answering. The
+   * fetch chain treats a flagged page as unusable and advances; the tool
+   * surfaces the reason in `details`, never in content text.
+   */
+  readonly shell?: ShellSignal;
 }
 
 /**

@@ -1,5 +1,6 @@
 import { classifyContentType, isHtmlMimeType, MAX_IMAGE_BYTES } from "./local/content-kind.js";
 import { extractTitle } from "./local/markup.js";
+import { detectJsShell } from "./dynamic.js";
 import { discardResponse, requestWithRedirectChecks } from "./request.js";
 import { WebSearchError } from "../../orchestrator/errors.js";
 import {
@@ -66,10 +67,20 @@ export async function readFetchedContent(options: ReadContentOptions): Promise<F
   if (isHtmlMimeType(decision.mimeType) && options.render !== undefined) {
     const text = await options.render(body, finalUrl);
     const title = extractTitle(body);
-    return { kind: "text", text, ...(title === undefined ? {} : { title }), ...meta };
+    const shell = detectJsShell(body, text);
+    return {
+      kind: "text",
+      text,
+      ...(title === undefined ? {} : { title }),
+      ...(shell.needsJs ? { shell } : {}),
+      ...meta,
+    };
   }
 
-  return { kind: "text", text: body, ...meta };
+  // Raw markup: no renderer ran, so the crude body estimate stands in for the
+  // text signal. Only HTML is sniffed — JSON or XML bodies are what they are.
+  const shell = isHtmlMimeType(decision.mimeType) ? detectJsShell(body, undefined) : undefined;
+  return { kind: "text", text: body, ...(shell?.needsJs ? { shell } : {}), ...meta };
 }
 
 async function readImage(

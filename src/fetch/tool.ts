@@ -97,6 +97,7 @@ export function registerWebFetchTool(pi: ExtensionAPI, deps: FetchToolDeps): voi
           contentType: content.contentType,
           contentLength: content.contentLength,
           kind: "text" as const,
+          ...(content.shell ? { shell: content.shell.reason } : {}),
           omission: truncation.truncated
             ? { shownLines: truncation.shownLines, totalLines: truncation.totalLines }
             : undefined,

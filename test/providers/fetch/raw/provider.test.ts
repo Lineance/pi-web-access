@@ -63,4 +63,24 @@ describe("RawFetchProvider", () => {
     expect(error).toBeInstanceOf(WebSearchError);
     expect((error as WebSearchError).kind).toBe("unsupported");
   });
+
+  it("flags a JavaScript shell from the body alone", async () => {
+    const shell =
+      '<html><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">{"props":{}}</script></body></html>';
+    const { fetch } = provider([{ headers: { "content-type": "text/html" }, body: shell }]);
+
+    const content = await fetch.fetch({ url: "https://example.com/" });
+
+    expect(content.kind === "text" && content.shell?.needsJs).toBe(true);
+    expect(content.kind === "text" && content.text).toBe(shell);
+  });
+
+  it("does not flag markup that carries real text", async () => {
+    const markup = `<html><body><p>${"word ".repeat(60)}</p><script>app()</script></body></html>`;
+    const { fetch } = provider([{ headers: { "content-type": "text/html" }, body: markup }]);
+
+    const content = await fetch.fetch({ url: "https://example.com/" });
+
+    expect(content.kind === "text" && content.shell).toBeUndefined();
+  });
 });
