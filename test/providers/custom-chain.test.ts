@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { readCustomProviders } from "../../src/config/custom.js";
 import type { WebConfig } from "../../src/config/schema.js";
-import type { ChainExhaustedError } from "../../src/orchestrator/errors.js";
-import { WebSearchError } from "../../src/orchestrator/errors.js";
+import { ChainExhaustedError, WebSearchError } from "../../src/orchestrator/errors.js";
 import { buildCatalog } from "../../src/providers/catalog.js";
 import { CustomFetchProvider } from "../../src/providers/fetch/custom/provider.js";
 import { fetchWithChain } from "../../src/fetch/chain.js";
@@ -261,5 +260,83 @@ describe("a custom fetch provider in the chain", () => {
 
     expect(outcome.backend).toBe("my-reader");
     expect(outcome.value.kind === "text" && outcome.value.text).toHaveLength(400);
+  });
+
+  it("substitutes a configured baseUrl into the request url and body", async () => {
+    const catalog = catalogFor({
+      fetch: {
+        "my-reader": {
+          url: "{baseUrl}/extract?url={url}",
+          method: "POST",
+          body: { url: "{urlRaw}", root: "{baseUrl}" },
+          fetch: { textPath: "data.markdown" },
+        },
+      },
+    });
+    const calls: Call[] = [];
+    const transport: Transport = async (url, init) => {
+      calls.push({
+        url,
+        body: String(init?.body ?? ""),
+        headers: (init?.headers ?? {}) as Record<string, string>,
+      });
+      return jsonResponse({ data: { markdown: "x".repeat(300) } });
+    };
+
+    const outcome = await fetchWithChain(
+      "https://a.com/page",
+      {
+        fetchProviders: ["my-reader"],
+        baseUrls: { "my-reader": "https://self.example.com/" },
+        customProviders: {
+          fetch: {
+            "my-reader": {
+              url: "{baseUrl}/extract?url={url}",
+              method: "POST",
+              body: { url: "{urlRaw}", root: "{baseUrl}" },
+              fetch: { textPath: "data.markdown" },
+            },
+          },
+        },
+      },
+      { transport, catalog },
+    );
+
+    expect(outcome.backend).toBe("my-reader");
+    expect(calls[0]?.url).toBe("https://self.example.com/extract?url=https%3A%2F%2Fa.com%2Fpage");
+    expect(JSON.parse(calls[0]?.body ?? "{}")).toEqual({
+      url: "https://a.com/page",
+      root: "https://self.example.com",
+    });
+  });
+
+  it("fails as a config error when {baseUrl} has nothing to substitute", async () => {
+    const catalog = catalogFor({
+      fetch: {
+        "my-reader": { url: "{baseUrl}/extract?url={url}", fetch: { textPath: "data.markdown" } },
+      },
+    });
+    const transport: Transport = async () => jsonResponse({ data: { markdown: "x" } });
+
+    const error = await fetchWithChain(
+      "https://a.com/page",
+      {
+        fetchProviders: ["my-reader"],
+        customProviders: {
+          fetch: {
+            "my-reader": {
+              url: "{baseUrl}/extract?url={url}",
+              fetch: { textPath: "data.markdown" },
+            },
+          },
+        },
+      },
+      { transport, catalog },
+    ).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ChainExhaustedError);
+    const failures = (error as ChainExhaustedError).failures;
+    expect(failures[0]?.kind).toBe("config");
+    expect(failures[0]?.message).toContain("baseUrl");
   });
 });

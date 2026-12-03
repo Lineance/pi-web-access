@@ -19,13 +19,15 @@ export class CustomFetchProvider implements FetchProvider {
   private readonly spec: FetchProviderSpec;
   private readonly transport: Transport;
   private readonly apiKey: string;
+  private readonly baseUrl: string | undefined;
 
-  constructor(spec: FetchProviderSpec, transport: Transport, apiKey = "") {
+  constructor(spec: FetchProviderSpec, transport: Transport, apiKey = "", baseUrl?: string) {
     this.spec = spec;
     this.name = spec.name;
     this.label = spec.label;
     this.transport = transport;
     this.apiKey = apiKey;
+    this.baseUrl = baseUrl;
   }
 
   async fetch(request: FetchRequest, signal?: AbortSignal): Promise<FetchedContent> {
@@ -84,10 +86,23 @@ export class CustomFetchProvider implements FetchProvider {
 
     let body: string | undefined;
     if (this.spec.method === "POST" && this.spec.body !== undefined) {
-      body = JSON.stringify(substitute(this.spec.body, { url: requestUrl, apiKey: this.apiKey }));
+      body = JSON.stringify(
+        substitute(this.spec.body, { url: requestUrl, apiKey: this.apiKey, baseUrl: this.baseUrl }),
+      );
+    }
+    const url = this.spec.url(requestUrl, this.apiKey, this.baseUrl);
+    // substituteString leaves an unresolvable token literal: a `{baseUrl}` that
+    // reaches the wire would silently target a nonsense host. Refuse loudly so
+    // the chain advances and the misconfiguration shows up in the failure.
+    if (url.includes("{baseUrl}") || body?.includes("{baseUrl}")) {
+      throw new WebSearchError(
+        "config",
+        this.name,
+        `{baseUrl} in the template but no baseUrl configured for "${this.name}" (set config.baseUrls["${this.name}"])`,
+      );
     }
     return {
-      url: this.spec.url(requestUrl, this.apiKey),
+      url,
       method: this.spec.method,
       headers,
       ...(body === undefined ? {} : { body }),

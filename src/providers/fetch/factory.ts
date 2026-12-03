@@ -20,5 +20,5 @@ export function createFetchProvider(
 
   const spec = catalog.fetchSpec(name);
   if (spec === undefined) throw new Error(`provider "${name}" does not support fetch`);
-  return new CustomFetchProvider(spec, transport, credentials.apiKey);
+  return new CustomFetchProvider(spec, transport, credentials.apiKey, credentials.baseUrl);
 }

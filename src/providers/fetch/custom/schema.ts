@@ -3,7 +3,7 @@ import { Type } from "typebox";
 export const FetchCustomSchema = Type.Object(
   {
     label: Type.Optional(Type.String()),
-    /** Target with a `{url}` placeholder, percent-encoded on substitution. */
+    /** Target with a `{url}` placeholder, percent-encoded on substitution. `{baseUrl}` needs config.baseUrls[name]. */
     url: Type.String(),
     method: Type.Optional(Type.Union([Type.Literal("GET"), Type.Literal("POST")])),
     auth: Type.Optional(

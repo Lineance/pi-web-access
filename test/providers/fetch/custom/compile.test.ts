@@ -78,4 +78,30 @@ describe("compileFetchProvider", () => {
   it("refuses an unknown field", () => {
     expect(compileFetchProvider("x", { ...base, textPath: "a.b" }).ok).toBe(false);
   });
+
+  it("substitutes {baseUrl} with trailing slashes stripped", () => {
+    const result = compileFetchProvider("self-reader", {
+      url: "{baseUrl}/extract?url={url}",
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.spec.url("https://a.com/p", "", "https://self.example.com/")).toBe(
+      "https://self.example.com/extract?url=https%3A%2F%2Fa.com%2Fp",
+    );
+  });
+
+  it("leaves {baseUrl} literal when no baseUrl is supplied", () => {
+    const result = compileFetchProvider("self-reader", {
+      url: "{baseUrl}/extract?url={url}",
+    });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    // The provider turns the leftover literal into a loud config error; the
+    // compile step stays config-blind and pure.
+    expect(result.spec.url("https://a.com/p", "")).toBe(
+      "{baseUrl}/extract?url=https%3A%2F%2Fa.com%2Fp",
+    );
+  });
 });

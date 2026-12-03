@@ -50,7 +50,7 @@ export function compileFetchProvider(name: string, raw: unknown): FetchCompileRe
   const spec: FetchProviderSpec = {
     name,
     label,
-    url: (url, apiKey) => String(substituteString(source.url, { url, apiKey })),
+    url: (url, apiKey, baseUrl) => String(substituteString(source.url, { url, apiKey, baseUrl })),
     method,
     ...(source.headers === undefined ? {} : { headers: source.headers }),
     ...(source.auth === undefined

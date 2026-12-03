@@ -74,7 +74,11 @@ export async function fetchWithChain(
     const provider = createFetchProvider(
       name,
       options.transport,
-      { apiKey: resolveApiKey("fetch", name, config, catalog) },
+      {
+        apiKey: resolveApiKey("fetch", name, config, catalog),
+        // Fetch-side baseUrls come from config alone; no env or catalog default.
+        baseUrl: config.baseUrls?.[name]?.trim() || undefined,
+      },
       catalog,
     );
     return {
